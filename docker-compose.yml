@@ -42,4 +42,9 @@ services:
       CUPS_OPTIONS: "-o media=Custom.4x6in -o scaling=100"   # text labels (PNG)
       CUPS_RAW_OPTIONS: "-o raw"         # image labels: ZPL passed straight through
       PRINT_DPI: "203"                   # 203 for ZD410/GK420d; 300 for 300dpi models
+
+      # UI defaults (cosmetic): which page "/" opens, image or text, and which
+      # print button is the filled one, direct or browser.
+      # DEFAULT_PAGE: "image"
+      # PRIMARY_PRINT: "direct"
     restart: unless-stopped

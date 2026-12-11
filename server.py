@@ -75,6 +75,23 @@ CONFIGURED = bool(CUPS_HOST and CUPS_PRINTER)
 _recent = deque(maxlen=200)
 
 
+def _choice(name, allowed, default):
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw not in allowed:
+        LOG.warning("ignoring %s=%r (expected one of: %s)", name, raw, ", ".join(allowed))
+        return default
+    return raw
+
+
+# UI defaults. Cosmetic only: they pick which page "/" opens and which print
+# button gets the filled colour. They grant nothing.
+DEFAULT_PAGE = _choice("DEFAULT_PAGE", ("image", "text"), "image")
+PRIMARY_PRINT = _choice("PRIMARY_PRINT", ("direct", "browser"), "direct")
+PAGE_FILES = {"image": "/index.html", "text": "/text.html"}
+
+
 def _norm(ip):
     """Collapse IPv4-mapped IPv6 (::ffff:192.168.1.5) down to plain IPv4."""
     try:
@@ -302,7 +319,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    _no_cache = False
+
     def end_headers(self):
+        if self._no_cache:
+            self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
@@ -330,6 +351,8 @@ class Handler(SimpleHTTPRequestHandler):
                 "maxWidthDots": MAX_WIDTH_DOTS,
                 "maxLengthDots": MAX_LENGTH_DOTS,
                 "tokenRequired": bool(PRINT_TOKEN),
+                "defaultPage": DEFAULT_PAGE,
+                "primaryPrint": PRIMARY_PRINT,
             }
             # Only disclose the queue name to a caller already cleared to use it.
             if ok:
@@ -340,6 +363,19 @@ class Handler(SimpleHTTPRequestHandler):
                          client_addr(self))
             self._json(200, payload)
             return
+
+        # "/" opens whichever page DEFAULT_PAGE names. The pages link to each
+        # other by file name, so both stay reachable whatever the default is.
+        path, sep, query = self.path.partition("?")
+        self._no_cache = False
+        if path == "/":
+            self.path = PAGE_FILES[DEFAULT_PAGE] + sep + query
+            # The answer depends on config, not only on the file's mtime, so a
+            # browser's cached copy of the other page must not get a 304.
+            self._no_cache = True
+            del self.headers["If-Modified-Since"]
+        elif path.endswith(".html"):
+            self._no_cache = True
 
         super().do_GET()
 
@@ -430,6 +466,7 @@ def main():
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     LOG.info("serving %s on :%d", WEB_ROOT, PORT)
+    LOG.info("default page: %s, filled print button: %s", DEFAULT_PAGE, PRIMARY_PRINT)
     if CONFIGURED:
         LOG.info("direct print -> %s @ %s (%d dpi)", CUPS_PRINTER, CUPS_HOST, PRINT_DPI)
         LOG.info("allowed from: %s", ", ".join(str(n) for n in ALLOW_CIDRS) or "(none)")

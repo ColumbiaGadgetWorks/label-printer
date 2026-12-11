@@ -16,7 +16,7 @@
   var TOKKEY = 'labelprinter.token';
   var DEF = {
     v: 2,
-    size: '4x6', cw: 4, ch: 6, rot: 0,
+    size: '4x6', cw: 4, ch: 6, rot: 0, orient: 'portrait',
     fit: 'fit', pct: 100, smooth: true,
     bw: 'threshold', thr: 128, invert: false,
     margin: '0.05', align: 'center', copies: 1, autoTrim: true, autoRotate: true,
@@ -56,6 +56,36 @@
     var w = Math.round(inch.w * d), h = Math.round(inch.h * d);
     var maxW = CAP.maxWidthDots || Math.floor(4.1 * d);
     return { w: Math.max(8, Math.min(w, maxW)), h: Math.max(8, h), clipped: w > maxW };
+  }
+
+  /* Landscape lays the label out sideways (a 4x6 becomes 6 wide by 4 tall)
+     and turns the finished bitmap a quarter turn clockwise onto the roll,
+     the same turn auto-rotate gives a landscape image on a portrait label. */
+  function land() { return S.orient === 'landscape'; }
+  function layoutDots() {
+    var F = labelDots();
+    return land() ? { w: F.h, h: F.w, clipped: F.clipped } : F;
+  }
+
+  function turnBits(bits, w, h) {        // w x h laid out -> h x w as fed
+    var out = new Uint8Array(bits.length);
+    for (var y = 0; y < h; y++) {
+      var row = y * w, col = h - 1 - y;
+      for (var x = 0; x < w; x++) out[x * h + col] = bits[row + x];
+    }
+    return out;
+  }
+
+  function fedCanvas() {                 // the preview canvas, turned the way it prints
+    var out = $('#out');
+    if (!land()) return out;
+    var c = document.createElement('canvas');
+    c.width = out.height; c.height = out.width;
+    var g = c.getContext('2d');
+    g.translate(c.width, 0);
+    g.rotate(Math.PI / 2);
+    g.drawImage(out, 0, 0);
+    return c;
   }
 
   /* ---------- loading ---------- */
@@ -365,7 +395,7 @@
   /* Upright or a quarter turn, whichever lets the crop print larger.
      A landscape shipping label on a portrait 4x6 roll is the usual case. */
   function autoRotate() {
-    var L = labelDots(), m = Math.round((+S.margin || 0) * dpi());
+    var L = layoutDots(), m = Math.round((+S.margin || 0) * dpi());
     var aw = Math.max(1, L.w - 2 * m), ah = Math.max(1, L.h - 2 * m);
     var up = Math.min(aw / crop.w, ah / crop.h), turned = Math.min(aw / crop.h, ah / crop.w);
     S.rot = turned > up * 1.02 ? 90 : 0;
@@ -396,12 +426,13 @@
 
   function render() {
     save();
-    var L = labelDots();
+    var F = labelDots(), L = layoutDots();
     var out = $('#out');
     out.width = L.w; out.height = L.h;
     var g = out.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#fff'; g.fillRect(0, 0, L.w, L.h);
-    $('#pageSize').textContent = '@page{size:' + (L.w / dpi()) + 'in ' + (L.h / dpi()) + 'in;margin:0}';
+    $('#pageSize').textContent = '@page{size:' + (F.w / dpi()) + 'in ' + (F.h / dpi()) + 'in;margin:0}';
+    var turned = land() ? ' · landscape, prints turned onto the roll' : '';
 
     var warn = [];
     if (L.clipped) warn.push('Label is wider than the print head; clipped to ' + L.w + ' dots.');
@@ -409,7 +440,7 @@
     if (!src) {
       result = null;
       $('#empty').hidden = false;
-      $('#cap').textContent = L.w + ' × ' + L.h + ' dots at ' + dpi() + ' dpi';
+      $('#cap').textContent = L.w + ' × ' + L.h + ' dots at ' + dpi() + ' dpi' + turned;
       showWarn(warn); fitPreview(); syncButtons();
       return;
     }
@@ -449,7 +480,11 @@
       px[j] = px[j + 1] = px[j + 2] = v; px[j + 3] = 255;
     }
     g.putImageData(img, 0, 0);
-    result = { w: L.w, h: L.h, bits: bits, box: { x: ox, y: oy, w: dw, h: dh } };
+    // result is always as fed (what ZPL and direct print send); box stays in
+    // preview coordinates for zoom centring
+    result = land()
+      ? { w: F.w, h: F.h, bits: turnBits(bits, L.w, L.h), box: { x: ox, y: oy, w: dw, h: dh } }
+      : { w: L.w, h: L.h, bits: bits, box: { x: ox, y: oy, w: dw, h: dh } };
 
     if (dw > aw || dh > ah) warn.push('Image is larger than the label and will be cut off.');
     if (S.bw === 'dither') warn.push('Dithering breaks barcodes up. Use Threshold for anything a scanner must read.');
@@ -459,7 +494,7 @@
 
     $('#cap').textContent = L.w + ' × ' + L.h + ' dots at ' + dpi() + ' dpi · '
       + (L.w / dpi()).toFixed(2) + ' × ' + (L.h / dpi()).toFixed(2) + ' in · image ×'
-      + (sc.exact ? sc.k : sc.k.toFixed(2)) + ' → ' + dw + ' × ' + dh + ' dots';
+      + (sc.exact ? sc.k : sc.k.toFixed(2)) + ' → ' + dw + ' × ' + dh + ' dots' + turned;
     showWarn(warn);
     fitPreview();
     syncButtons();
@@ -602,6 +637,7 @@
 
   seg('#fit', 'fit', 'fit', syncFitRows);
   seg('#bw', 'bw', 'bw');
+  seg('#orient', 'orient', 'orient', function () { reorient(); });
   seg('#zoom', 'zoom', 'zoom', function () { requestAnimationFrame(centreZoom); });
 
   /* When zoomed in, scroll the image itself into view, not the label's
@@ -659,6 +695,7 @@
     $('#copies').value = S.copies;
     $('#dark').value = S.dark; $('#speed').value = S.speed; $('#dpi').value = S.dpi;
     mark('#fit', 'fit', S.fit); mark('#bw', 'bw', S.bw); mark('#zoom', 'zoom', S.zoom);
+    mark('#orient', 'orient', S.orient);
     syncFitRows();
   })();
 
@@ -692,13 +729,13 @@
   });
   $('#dlPng').addEventListener('click', function () {
     if (!result) return;
-    $('#out').toBlob(function (b) { if (b) download(b, 'label-' + dpi() + 'dpi.png'); }, 'image/png');
+    fedCanvas().toBlob(function (b) { if (b) download(b, 'label-' + dpi() + 'dpi.png'); }, 'image/png');
   });
   $('#print').addEventListener('click', function () {
     if (!result) return;
     var img = $('#printImg');
     img.onload = function () { img.onload = null; window.print(); };
-    img.src = $('#out').toDataURL('image/png');
+    img.src = fedCanvas().toDataURL('image/png');
   });
 
   function explain(j) {
@@ -712,6 +749,13 @@
     return 'Print failed (' + code + ').';
   }
 
+  // The filled button is direct print when the server asks for it and this
+  // device may use it; otherwise it is the browser's print dialog.
+  function primary(direct) {
+    $('#direct').classList.toggle('alt', !direct);
+    $('#print').classList.toggle('alt', direct);
+  }
+
   function refreshCaps() {
     var btn = $('#direct');
     return fetch('/api/capabilities', { cache: 'no-store' })
@@ -719,6 +763,7 @@
       .then(function (j) {
         CAP = j;
         if (j.dpi) { $('#dpi').value = String(j.dpi); $('#dpi').disabled = true; }
+        primary(j.directPrint && j.primaryPrint !== 'browser');
         if (!j.configured) { btn.hidden = true; render(); return; }
         btn.hidden = false;
         btn.title = j.directPrint
@@ -729,7 +774,7 @@
         }
         render();
       })
-      .catch(function () { btn.hidden = true; });   // static hosting / no backend
+      .catch(function () { btn.hidden = true; primary(false); });   // static hosting / no backend
   }
 
   $('#direct').addEventListener('click', function () {

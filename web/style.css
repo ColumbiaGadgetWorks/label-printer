@@ -3,7 +3,7 @@
   --bg:#f4f5f7; --panel:#ffffff; --ink:#15171a; --muted:#6b7280;
   --line:#e2e5ea; --accent:#2563eb; --accent-ink:#ffffff;
   --field:#ffffff; --field-line:#cfd4dc; --radius:10px;
-  --pad:0.14in; --scale:1;
+  --pad:0.14in; --scale:1; --lw:4in; --lh:6in;
 }
 @media (prefers-color-scheme:dark){
   :root{
@@ -94,7 +94,7 @@ body[data-mode="triple"] .only-triple.field{display:flex}
 .preview{display:flex;flex-direction:column;align-items:center;gap:10px;position:sticky;top:16px}
 .stage{width:100%;display:flex;justify-content:center;overflow:hidden}
 .stage-inner{
-  width:calc(4in * var(--scale)); height:calc(6in * var(--scale));
+  width:calc(var(--lw) * var(--scale)); height:calc(var(--lh) * var(--scale));
   position:relative;
 }
 .cap{margin:0;font-size:12px;color:var(--muted)}
@@ -127,6 +127,10 @@ body[data-mode="triple"] .only-triple.field{display:flex}
 .label[data-fit="manual"] .inner{overflow-wrap:break-word}
 .label[data-fit="manual"] .w{white-space:normal}
 
+/* landscape: laid out 6 wide by 4 tall; the three sections sit side by side */
+.label[data-orient="landscape"]{width:6in;height:4in;flex-direction:row}
+.label[data-orient="landscape"][data-mode="triple"] .cell{height:auto;width:2in}
+
 /* cut marks: 4 ticks at the two division lines */
 .marks{display:none;position:absolute;inset:0;pointer-events:none}
 .label[data-mode="triple"] .marks{display:block}
@@ -136,6 +140,19 @@ body[data-mode="triple"] .only-triple.field{display:flex}
 .guides{display:none;position:absolute;inset:0;pointer-events:none}
 .label[data-mode="triple"] .guides{display:block}
 .guide{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(0,0,0,.28);transform:translateY(-50%)}
+
+/* landscape: the division lines are vertical, at 2in and 4in across */
+.label[data-orient="landscape"] .guide{
+  top:0 !important;bottom:0;right:auto;height:auto;width:0;
+  border-top:0;border-left:1px dashed rgba(0,0,0,.28);transform:translateX(-50%);
+}
+.label[data-orient="landscape"] .guide:nth-child(1){left:2in}
+.label[data-orient="landscape"] .guide:nth-child(2){left:4in}
+.label[data-orient="landscape"] .mk{width:1.5px;height:0.18in;right:auto !important;transform:translateX(-50%)}
+.label[data-orient="landscape"] .mk:nth-child(1){left:2in !important;top:0 !important}
+.label[data-orient="landscape"] .mk:nth-child(2){left:2in !important;top:auto !important;bottom:0}
+.label[data-orient="landscape"] .mk:nth-child(3){left:4in !important;top:0 !important}
+.label[data-orient="landscape"] .mk:nth-child(4){left:4in !important;top:auto !important;bottom:0}
 
 /* ---------- footer / print button ---------- */
 .main{padding-bottom:8px}
@@ -154,7 +171,9 @@ body[data-mode="triple"] .only-triple.field{display:flex}
 .printrow .printbtn{flex:1 1 0}
 .printbtn.alt{background:var(--panel);color:var(--accent);border:2px solid var(--accent);box-shadow:none}
 .printbtn.alt:disabled{color:var(--muted);border-color:var(--line);cursor:not-allowed;opacity:.65}
-.printbtn.alt.busy{opacity:.7;cursor:progress}
+.printbtn.busy{opacity:.7;cursor:progress}
+/* the filled (primary) print button always comes first */
+.printrow .printbtn.alt{order:1}
 .status{margin:10px auto 0;max-width:460px;font-size:13px;font-weight:600;line-height:1.45}
 .status.ok{color:#16a34a}
 .status.err{color:#dc2626}
@@ -185,6 +204,13 @@ body[data-mode="triple"] .only-triple.field{display:flex}
     background:#fff !important; color:#000 !important; overflow:hidden !important;
   }
   .guides{display:none !important}
+
+  /* landscape: turn the 6x4 layout a quarter turn clockwise onto the 4x6 page */
+  body[data-orient="landscape"] #label{
+    width:6in !important; height:4in !important;
+    transform-origin:top left !important;
+    transform:translateX(4in) rotate(90deg) !important;
+  }
 }
 
 /* ================= image label page ================= */
