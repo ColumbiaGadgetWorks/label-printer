@@ -17,12 +17,16 @@
   <header class="hdr">
     <h1>Label Printer</h1>
     <nav class="modes">
-      <a class="mode" href="./">Image label</a>
+      <a class="mode" href="index.html">Image label</a>
       <a class="mode is-on" href="text.html">Text label</a>
     </nav>
     <div class="modes" id="modes" role="tablist">
       <button type="button" class="mode is-on" data-mode="single">4&#215;6 single</button>
       <button type="button" class="mode" data-mode="triple">3 &#215; 2&#215;4 + cut marks</button>
+    </div>
+    <div class="modes" id="orient" role="tablist" title="Landscape lays the label out 6&#215;4 and turns it a quarter turn to print">
+      <button type="button" class="mode is-on" data-orient="portrait">Portrait</button>
+      <button type="button" class="mode" data-orient="landscape">Landscape</button>
     </div>
   </header>
 
@@ -36,11 +40,11 @@
           <textarea id="t0" rows="4" placeholder="Type your label&#8230;" spellcheck="false"></textarea>
         </label>
         <label class="field only-triple">
-          <span class="lbl">Section 2 (middle)</span>
+          <span class="lbl" id="lbl1">Section 2 (middle)</span>
           <textarea id="t1" rows="2" spellcheck="false"></textarea>
         </label>
         <label class="field only-triple">
-          <span class="lbl">Section 3 (bottom)</span>
+          <span class="lbl" id="lbl2">Section 3 (bottom)</span>
           <textarea id="t2" rows="2" spellcheck="false"></textarea>
         </label>
         <label class="chk only-triple">
@@ -136,10 +140,10 @@
   <footer class="foot">
     <div class="printrow">
       <button type="button" id="direct" class="printbtn alt" hidden disabled>Direct print</button>
-      <button type="button" id="print" class="printbtn">Print</button>
+      <button type="button" id="print" class="printbtn">Browser print</button>
     </div>
     <p class="status" id="status" role="status" hidden></p>
-    <p class="hint" id="hint">Opens your browser&#8217;s print dialog. Choose your Zebra there.
+    <p class="hint" id="hint">Browser print opens your browser&#8217;s print dialog. Choose your Zebra there.
       Set <b>Paper&nbsp;4&#215;6</b>, <b>Margins&nbsp;None</b>, <b>Scale&nbsp;100%</b>.</p>
   </footer>
 

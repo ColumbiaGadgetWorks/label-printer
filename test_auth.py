@@ -174,6 +174,48 @@ case("default allowlist is fail-closed (no PRINT_ALLOW_CIDRS set)",
               *req("/api/print", "POST",
                    {"Content-Type": "image/png", "X-Forwarded-For": "203.0.113.9"}, PNG))))])
 
+
+# 9. UI defaults: DEFAULT_PAGE picks what "/" serves, PRIMARY_PRINT is reported
+def page(path, headers=None):
+    r = urllib.request.Request(BASE + path, headers=headers or {})
+    with urllib.request.urlopen(r, timeout=5) as resp:
+        return resp.status, resp.read().decode(), resp.headers.get("Cache-Control")
+
+
+IMAGE_MARK = 'id="dotStage"'
+TEXT_MARK = 'id="modes"'
+
+case("UI defaults unset: image page, direct print filled", {},
+     [("/ serves the image page", lambda: (
+         (lambda s, b, cc: (s == 200 and IMAGE_MARK in b and cc == "no-cache", "HTTP %s cc=%s" % (s, cc)))(
+             *page("/")))),
+      ("capabilities reports image + direct", lambda: (
+          (lambda s, j: (j.get("defaultPage") == "image" and j.get("primaryPrint") == "direct",
+                         json.dumps(j)))(*req("/api/capabilities"))))])
+
+case("DEFAULT_PAGE=text PRIMARY_PRINT=browser",
+     {"DEFAULT_PAGE": "Text", "PRIMARY_PRINT": "browser"},
+     [("/ serves the text page", lambda: (
+         (lambda s, b, cc: (s == 200 and TEXT_MARK in b and IMAGE_MARK not in b, "HTTP %s" % s))(
+             *page("/")))),
+      ("/ ignores If-Modified-Since (no stale 304)", lambda: (
+          (lambda s, b, cc: (s == 200 and TEXT_MARK in b, "HTTP %s" % s))(
+              *page("/", {"If-Modified-Since": "Fri, 01 Jan 2100 00:00:00 GMT"})))),
+      ("/?x=1 serves the text page", lambda: (
+          (lambda s, b, cc: (s == 200 and TEXT_MARK in b, "HTTP %s" % s))(*page("/?x=1")))),
+      ("index.html is still the image page", lambda: (
+          (lambda s, b, cc: (s == 200 and IMAGE_MARK in b, "HTTP %s" % s))(*page("/index.html")))),
+      ("capabilities reports text + browser", lambda: (
+          (lambda s, j: (j.get("defaultPage") == "text" and j.get("primaryPrint") == "browser",
+                         json.dumps(j)))(*req("/api/capabilities"))))])
+
+case("invalid UI defaults fall back", {"DEFAULT_PAGE": "bogus", "PRIMARY_PRINT": "nope"},
+     [("capabilities falls back to image + direct", lambda: (
+         (lambda s, j: (j.get("defaultPage") == "image" and j.get("primaryPrint") == "direct",
+                        json.dumps(j)))(*req("/api/capabilities")))),
+      ("/ serves the image page", lambda: (
+          (lambda s, b, cc: (s == 200 and IMAGE_MARK in b, "HTTP %s" % s))(*page("/"))))])
+
 print("=" * 60)
 
 if FAILURES:

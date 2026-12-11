@@ -68,6 +68,11 @@ holds. That is useful on a letter-size PDF: draw a rough box around the label
 quadrant and click it to snap to the label edge. You can also rotate, pick a label size (presets or
 custom, capped at the 4.09″ head width), and set margin, position and copies.
 
+**Orientation: Landscape** lays the label out sideways (a 4×6 becomes 6 wide by
+4 tall), so the preview reads the right way up. Every output (Print to Zebra,
+.zpl, PNG, browser print) is then turned a quarter turn clockwise onto the roll,
+the same turn auto-rotate gives a landscape image on a portrait label.
+
 Three ways to get the result out:
 
 | | What it does | Works from |
@@ -108,6 +113,10 @@ Two layouts:
 | **4×6 single** | One full 4×6″ label |
 | **3 × 2×4 + cut marks** | One 4×6″ label divided into three 4×2″ sections, with 4 small tick marks (left and right edge at the 2″ and 4″ lines) showing where to cut |
 
+**Portrait / Landscape** in the header: landscape lays the label out 6″ wide by
+4″ tall (in 3-section mode, three 2×4″ sections side by side) and turns it a
+quarter turn clockwise onto the 4×6 roll, for both print buttons.
+
 Controls: text entry, font (5 choices), alignment, **bold / underline / CAPS / wrap**,
 auto-fit text sizing or a manual size slider, and edge padding. Settings persist in
 the browser.
@@ -116,7 +125,7 @@ Two ways to print:
 
 | | How it works | Where it works |
 |---|---|---|
-| **Print** | Renders an exact 4×6″ page and opens the browser's own print dialog | Anywhere, including over the internet. Needs the Zebra driver on the device you are holding. |
+| **Browser print** | Renders an exact 4×6″ page and opens the browser's own print dialog | Anywhere, including over the internet. Needs the Zebra driver on the device you are holding. |
 | **Direct print** | Rasterises the label to a 4×6″ PNG at the printer's native dpi and posts it to the server, which submits it to CUPS with `lp` | Only from addresses you explicitly allow. Hidden entirely when not configured. |
 
 ---
@@ -214,7 +223,9 @@ Static-only fallback with no backend at all, if you want to drop direct printing
 docker compose -f docker-compose.nobuild.yml up -d
 ```
 
-The Direct print button hides itself automatically when `/api` is absent.
+The Direct print button hides itself automatically when `/api` is absent. This
+variant has no server, so `DEFAULT_PAGE` and `PRIMARY_PRINT` do not apply: `/`
+is always the image page and browser print is the filled button.
 
 ---
 
@@ -306,6 +317,8 @@ Anything that can reach port 631 can now print, so keep it on the LAN.
 | `PRINT_RATE_LIMIT` | Jobs per minute across all clients. | `30` |
 | `LP_TIMEOUT` | Seconds to wait for `lp`. | `25` |
 | `PORT` | Listen port inside the container. | `8080` |
+| `DEFAULT_PAGE` | Page that `/` opens: `image` or `text`. Both pages stay reachable from the tabs (`index.html`, `text.html`). | `image` |
+| `PRIMARY_PRINT` | Which print button is the filled one: `direct` (Print to Zebra / Direct print) or `browser`. Browser print is always the filled one where direct print is not available to that device. | `direct` |
 
 ---
 
